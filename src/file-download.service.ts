@@ -62,6 +62,9 @@ export class FileDownloadService {
     open(url: string): void {
         const a = document.createElement('a');
         a.href = url;
+        // Saved, never navigated to: an answer that is not an attachment (an error, an expired link) leaves the page
+        // as it is. The server's Content-Disposition name still wins.
+        a.download = '';
         a.rel = 'noopener';
         a.style.display = 'none';
         document.body.appendChild(a);
