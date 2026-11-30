@@ -15,6 +15,7 @@ import {
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 
 import { ViewerLoaderService } from './viewer-loader.service';
+import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
 
 /**
  * In-browser DOCX preview. Fetches the file as a Blob via HttpClient
@@ -59,9 +60,15 @@ export interface DocxProfileConfig {
                 <div class="cms-docx-viewer__error" role="alert">
                     <strong>Failed to load preview</strong>
                     <p>{{ error() }}</p>
-                    <a [href]="url()" download class="cms-btn cms-btn-ghost">
-                        Download instead
-                    </a>
+                    @if (downloadPath(); as path) {
+                        <button type="button" class="cms-btn cms-btn-ghost" (click)="download(path)">
+                            Download instead
+                        </button>
+                    } @else {
+                        <a [href]="url()" download class="cms-btn cms-btn-ghost">
+                            Download instead
+                        </a>
+                    }
                 </div>
             }
             <div #container class="cms-docx-viewer__container" [hidden]="loading() || !!error()"></div>
@@ -148,7 +155,18 @@ export class DocxViewerComponent {
 
     private readonly loader = inject(ViewerLoaderService);
     private readonly http = inject(HttpClient);
+    private readonly downloads = inject(FileDownloadService);
     private cancel$ = new Subject<void>();
+
+    /**
+     * The VFS path "Download instead" asks a signed link for, when `url` is a VFS file URL addressed by
+     * `?path=` (a browser cannot open that URL without the token); null links to `url` as before.
+     */
+    protected readonly downloadPath = computed<string | null>(() => vfsPathOfUrl(this.url()));
+
+    protected download(path: string): void {
+        void this.downloads.download(path, path.slice(path.lastIndexOf('/') + 1));
+    }
 
     constructor() {
         effect((onCleanup) => {

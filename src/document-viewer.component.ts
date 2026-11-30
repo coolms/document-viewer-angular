@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
 import { ViewerHostComponent } from './viewer-host.component';
+import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
 
 /**
  * Compatibility wrapper around `<cms-viewer-host>`. Existing consumers
@@ -28,9 +29,15 @@ import { ViewerHostComponent } from './viewer-host.component';
         } @else {
             <div class="cms-document-viewer__fallback">
                 <p>Preview is not available for this file type.</p>
-                <a [href]="fileUrl()" download class="cms-btn cms-btn-primary">
-                    Download {{ filename() ?? 'file' }}
-                </a>
+                @if (resolvedDownloadPath(); as path) {
+                    <button type="button" class="cms-btn cms-btn-primary" (click)="download(path)">
+                        Download {{ filename() ?? 'file' }}
+                    </button>
+                } @else {
+                    <a [href]="fileUrl()" download class="cms-btn cms-btn-primary">
+                        Download {{ filename() ?? 'file' }}
+                    </a>
+                }
             </div>
         }
     `,
@@ -49,8 +56,23 @@ export class DocumentViewerComponent {
     readonly mimeType = input.required<string>();
     readonly filename = input<string | null>(null);
     readonly profile = input<string>('default');
+    /**
+     * VFS path of the file, when the host knows it. Download then asks for a signed link instead of
+     * linking to `fileUrl`, which a browser cannot open without the token. Read off `fileUrl` when it is
+     * a VFS file URL addressed by `?path=`.
+     */
+    readonly downloadPath = input<string | null>(null);
 
     private readonly store = inject(Store);
+    private readonly downloads = inject(FileDownloadService);
+
+    protected readonly resolvedDownloadPath = computed<string | null>(
+        () => this.downloadPath() || vfsPathOfUrl(this.fileUrl()),
+    );
+
+    protected download(path: string): void {
+        void this.downloads.download(path, this.filename());
+    }
 
     protected readonly hasViewer = computed(() => {
         const manifest = this.store.selectSnapshot(AppConfigState.viewers);
