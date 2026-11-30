@@ -9,6 +9,7 @@ import {
 
 import { EscCoordinatorService } from '@coolms/ui-angular';
 import { DocumentViewerComponent } from './document-viewer.component';
+import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
 
 export interface ViewerModalData {
     readonly fileUrl: string;
@@ -23,6 +24,12 @@ export interface ViewerModalData {
      * different URLs (one inline, one attachment).
      */
     readonly downloadUrl?: string;
+    /**
+     * VFS path of the file Download hands over. When it is known (here, or as the `?path=` of a VFS
+     * file URL above), Download asks the server for a short-lived signed link and goes to it, since a
+     * plain link carries no token; otherwise the header links to the URL as before.
+     */
+    readonly downloadPath?: string | null;
 }
 
 /**
@@ -49,13 +56,24 @@ export interface ViewerModalData {
             <div class="cms-dialog-header">
                 <span class="cms-viewer-modal__title">{{ data.title ?? data.filename ?? 'Document Preview' }}</span>
                 <div class="cms-viewer-modal__actions">
-                    <a
-                        [href]="data.downloadUrl ?? data.fileUrl"
-                        [attr.download]="data.filename ?? ''"
-                        class="cms-btn cms-btn-ghost cms-btn-sm"
-                    >
-                        <i class="bi bi-download"></i> Download
-                    </a>
+                    @if (downloadPath; as path) {
+                        <button
+                            type="button"
+                            class="cms-btn cms-btn-ghost cms-btn-sm cms-viewer-modal__download"
+                            [disabled]="downloading()"
+                            (click)="download(path)"
+                        >
+                            <i class="bi bi-download"></i> Download
+                        </button>
+                    } @else {
+                        <a
+                            [href]="data.downloadUrl ?? data.fileUrl"
+                            [attr.download]="data.filename ?? ''"
+                            class="cms-btn cms-btn-ghost cms-btn-sm"
+                        >
+                            <i class="bi bi-download"></i> Download
+                        </a>
+                    }
                     <button
                         type="button"
                         class="cms-btn cms-btn-ghost cms-btn-sm cms-viewer-modal__fullscreen-btn"
@@ -83,6 +101,7 @@ export interface ViewerModalData {
                     [fileUrl]="data.fileUrl"
                     [mimeType]="data.mimeType"
                     [filename]="data.filename ?? null"
+                    [downloadPath]="downloadPath"
                 />
             </div>
         </div>
@@ -148,8 +167,14 @@ export class ViewerModalComponent {
     protected readonly data = inject<ViewerModalData>(DIALOG_DATA);
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly esc = inject(EscCoordinatorService);
+    private readonly downloads = inject(FileDownloadService);
 
     protected readonly isFullscreen = signal(false);
+    protected readonly downloading = signal(false);
+
+    /** The VFS path Download asks a signed link for, or null to link to the URL as before. */
+    protected readonly downloadPath: string | null =
+        this.data.downloadPath || vfsPathOfUrl(this.data.downloadUrl ?? this.data.fileUrl);
 
     constructor() {
         // ESC in fullscreen exits fullscreen first. CDK Dialog has its
@@ -176,6 +201,17 @@ export class ViewerModalComponent {
 
     close(): void {
         this.dialogRef.close();
+    }
+
+    /** Download through the file's signed link; a refusal shows an error toast. */
+    async download(path: string): Promise<void> {
+        if (this.downloading()) return;
+        this.downloading.set(true);
+        try {
+            await this.downloads.download(path, this.data.filename);
+        } finally {
+            this.downloading.set(false);
+        }
     }
 
     toggleFullscreen(): void {
