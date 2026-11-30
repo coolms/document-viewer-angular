@@ -89,7 +89,7 @@ describe('FileDownloadService', () => {
 
         expect(await done).toBeFalse();
         expect(opened).toEqual([]);
-        expect(toast.error).toHaveBeenCalledOnceWith('This file cannot be downloaded', 'secret.pdf');
+        expect(toast.error).toHaveBeenCalledOnceWith("You don't have access to this file.", 'secret.pdf');
     });
 
     describe('the viewer modal Download', () => {

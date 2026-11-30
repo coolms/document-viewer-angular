@@ -5,6 +5,8 @@ import { AppConfigState } from '@coolms/core-angular';
 import { ToastService } from '@coolms/ui-angular';
 import { firstValueFrom } from 'rxjs';
 
+import { downloadRefusal } from './download-refusal';
+
 /**
  * The VFS path a file URL names, when it is a VFS file endpoint addressed by `?path=`
  * (e.g. `/api/v1/vfs/files/preview?path=/docs/a.docx`); null for any other URL (an address by id, a
@@ -27,8 +29,8 @@ export function vfsPathOfUrl(url: string | null | undefined): string | null {
 /**
  * Downloads a VFS file the way a browser can: a link carries no token, so the file is not linked to
  * directly. The signed link is asked for with the token (`GET /vfs/files/download-link?path=`), and
- * the browser goes to the URL it answers, which serves the file as an attachment. A file this user may
- * not read (404) says so in an error toast.
+ * the browser goes to the URL it answers, which serves the file as an attachment. A refusal says which
+ * case it is in an error toast ({@link downloadRefusal}).
  */
 @Injectable({ providedIn: 'root' })
 export class FileDownloadService {
@@ -51,8 +53,8 @@ export class FileDownloadService {
             this.open(answer.url);
 
             return true;
-        } catch {
-            this.toast.error('This file cannot be downloaded', filename || undefined);
+        } catch (err: unknown) {
+            this.toast.error(downloadRefusal(err), filename || undefined);
 
             return false;
         }
