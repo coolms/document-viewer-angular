@@ -102,6 +102,7 @@ export interface ViewerModalData {
                     [mimeType]="data.mimeType"
                     [filename]="data.filename ?? null"
                     [downloadPath]="downloadPath"
+                    [hostOffersDownload]="true"
                 />
             </div>
         </div>

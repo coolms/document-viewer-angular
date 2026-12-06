@@ -25,6 +25,7 @@ import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
                 [mimeType]="mimeType()"
                 [url]="fileUrl()"
                 [profile]="profile()"
+                [hostOffersDownload]="hostOffersDownload()"
             />
         } @else {
             <div class="cms-document-viewer__fallback">
@@ -56,6 +57,8 @@ export class DocumentViewerComponent {
     readonly mimeType = input.required<string>();
     readonly filename = input<string | null>(null);
     readonly profile = input<string>('default');
+    /** The host offers the download itself (the viewer dialog): the viewer then shows no download button of its own. */
+    readonly hostOffersDownload = input(false);
     /**
      * VFS path of the file, when the host knows it. Download then asks for a signed link instead of
      * linking to `fileUrl`, which a browser cannot open without the token. Read off `fileUrl` when it is

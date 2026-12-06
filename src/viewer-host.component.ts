@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { Store } from '@ngxs/store';
 import { AppConfigState, type ViewerDefinitionApiManifest } from '@coolms/core-angular';
+import { withoutViewerDownload } from './host-download';
 import { ViewerComponentRegistry } from './viewer-component-registry';
 
 /**
@@ -68,6 +69,8 @@ export class ViewerHostComponent {
     readonly mimeType = input.required<string>();
     readonly url = input.required<string>();
     readonly profile = input<string>('default');
+    /** The host offers the download itself (the viewer dialog): the viewer then shows no download button of its own. */
+    readonly hostOffersDownload = input(false);
 
     private readonly store = inject(Store);
     private readonly registry = inject(ViewerComponentRegistry);
@@ -90,9 +93,10 @@ export class ViewerHostComponent {
         const def = this.viewerDef();
         const profileKey = this.profile();
         const profile = def?.profiles[profileKey] ?? def?.profiles['default'];
+        const config = profile?.config ?? {};
         return {
             url: this.url(),
-            profile: profile?.config ?? {},
+            profile: this.hostOffersDownload() ? withoutViewerDownload(config) : config,
         };
     });
 }
