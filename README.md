@@ -19,7 +19,7 @@ Consumers dispatch through the host rather than naming a viewer component:
 ```
 
 A format package registers itself during `provideAppInitializer`, so adding a
-viewer needs no edit to the surfaces that show documents -- which is the point
+viewer needs no edit to the surfaces that show documents - which is the point
 of the registry.
 
 ```ts

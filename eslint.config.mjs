@@ -19,7 +19,7 @@
  * lint inside its own repository, where the shared file does not exist.
  * `make check-fe` fails if a copy drifts; fix drift by editing the canonical
  * file and running `node tools/sync-eslint-base.mjs`, never by editing the
- * copy -- an edit in place is reverted by the next sync, silently.
+ * copy - an edit in place is reverted by the next sync, silently.
  */
 
 import createBaseConfig from './eslint.config.base.mjs';

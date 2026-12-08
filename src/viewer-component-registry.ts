@@ -7,7 +7,7 @@ import { Injectable, Type } from '@angular/core';
  * `provideAppInitializer`. `ViewerHostComponent` reads from this
  * registry to dispatch by MIME type.
  *
- * Singleton via `providedIn: 'root'` -- the same registry instance is
+ * Singleton via `providedIn: 'root'` - the same registry instance is
  * shared across the whole admin app.
  */
 @Injectable({ providedIn: 'root' })

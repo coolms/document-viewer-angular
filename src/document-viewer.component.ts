@@ -10,7 +10,7 @@ import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
  * delegates to the host and falls back to a download link when no
  * provider in the viewer manifest claims the MIME type.
  *
- * New consumers should use `<cms-viewer-host>` directly -- the wrapper
+ * New consumers should use `<cms-viewer-host>` directly - the wrapper
  * is kept so call sites that pre-date the viewer federation work don't have
  * to migrate immediately.
  */
