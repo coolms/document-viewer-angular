@@ -16,4 +16,4 @@ jobs:
   comments:
     uses: coolms/.github/.github/workflows/comments.yml@0b9d51c4ef04e08705e2b894abdc58c9203dff00
     with:
-      paths: src README.md CHANGELOG.md eslint.config.base.mjs eslint.config.mjs .github
+      paths: src README.md CHANGELOG.md eslint.config.mjs .github
