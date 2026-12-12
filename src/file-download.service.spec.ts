@@ -1,3 +1,4 @@
+import { vi, type Mocked } from 'vitest';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -33,11 +34,11 @@ describe('vfsPathOfUrl', () => {
 describe('FileDownloadService', () => {
     let http: HttpTestingController;
     let downloads: FileDownloadService;
-    let toast: jasmine.SpyObj<ToastService>;
+    let toast: Mocked<ToastService>;
     let opened: string[];
 
     function configure(data?: ViewerModalData): void {
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['error']);
+        toast = { error: vi.fn() } as unknown as Mocked<ToastService>;
         TestBed.configureTestingModule({
             imports: data ? [ViewerModalComponent] : [],
             providers: [
@@ -61,7 +62,7 @@ describe('FileDownloadService', () => {
         http = TestBed.inject(HttpTestingController);
         downloads = TestBed.inject(FileDownloadService);
         opened = [];
-        spyOn(downloads, 'open').and.callFake((url: string) => { opened.push(url); });
+        vi.spyOn(downloads, 'open').mockImplementation((url: string) => { opened.push(url); });
     }
 
     afterEach(() => http.verify());
@@ -75,7 +76,7 @@ describe('FileDownloadService', () => {
         expect(req.request.params.get('path')).toBe('/docs/plan.pdf');
         req.flush({ url: SIGNED });
 
-        expect(await done).toBeTrue();
+        expect(await done).toBe(true);
         expect(opened).toEqual([SIGNED]);
         expect(toast.error).not.toHaveBeenCalled();
     });
@@ -87,9 +88,9 @@ describe('FileDownloadService', () => {
         http.expectOne(r => r.url === '/api/v1/vfs/files/download-link')
             .flush({ detail: 'Not Found' }, { status: 404, statusText: 'Not Found' });
 
-        expect(await done).toBeFalse();
+        expect(await done).toBe(false);
         expect(opened).toEqual([]);
-        expect(toast.error).toHaveBeenCalledOnceWith("You don't have access to this file.", 'secret.pdf');
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith("You don't have access to this file.", 'secret.pdf');
     });
 
     describe('the viewer modal Download', () => {
@@ -110,7 +111,7 @@ describe('FileDownloadService', () => {
                 filename: 'report.docx',
             });
 
-            expect(el.querySelector('a[download]')).withContext('no plain link to a token-only URL').toBeNull();
+            expect(el.querySelector('a[download]'), 'no plain link to a token-only URL').toBeNull();
             (el.querySelector('.cms-viewer-modal__download') as HTMLButtonElement).click();
 
             const req = http.expectOne(r => r.url === '/api/v1/vfs/files/download-link');
