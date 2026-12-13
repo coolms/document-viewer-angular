@@ -7,7 +7,8 @@
     "LICENSE"
   ],
   "allowedNonPeerDependencies": [
-    "docx-preview"
+    "docx-preview",
+    "@videojs/html"
   ],
   "lib": {
     "entryFile": "src/public-api.ts"
