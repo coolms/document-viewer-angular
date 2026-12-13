@@ -9,6 +9,22 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+### Added
+
+- **The media player.** `<cms-media-player>` plays a video or an audio file from a URL the server signs for it: it
+  asks the server how the file may be shown and for the URL, loads the Video.js player of that kind on first use (never
+  with the app), asks again a minute before the URL expires and once after a media error, and resumes where it was. A
+  file the server says is a file, one the browser cannot play, or one whose URL keeps failing is shown by its name
+  with a Download. Audio is the compact one-row player; video is at most 320px wide when `inline`. The renewal and
+  resume rules come from the playback core of `@coolms/ui-client`.
+- **The media viewer.** `<cms-media-viewer>`, for the viewer host to mount for the types the Player module's viewer
+  definition lists (component `app-media-player`): it plays the file at its URL's `?path=` through
+  `GET /vfs/files/play?path=`. Profile options: `controls` (default true) and `toolbar.buttons` (`download`).
+- Dependencies: `@videojs/html` 10.7.0, exact, with `@svta/cml-utils` held at 1.8.0 by an override; peer
+  `@coolms/ui-client` ^0.1.0-alpha.6.
+
 ## 2.0.0-alpha.3 - 2026-10-22
 
 ### Changed

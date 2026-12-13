@@ -17,3 +17,6 @@ export { DocumentViewerComponent } from './document-viewer.component';
 export { ViewerModalComponent } from './viewer-modal.component';
 export type { ViewerModalData } from './viewer-modal.component';
 export { ViewerLoaderService } from './viewer-loader.service';
+export { MediaPlayerComponent } from './media-player.component';
+export { MediaViewerComponent } from './media-viewer.component';
+export type { MediaProfileConfig } from './media-viewer.component';

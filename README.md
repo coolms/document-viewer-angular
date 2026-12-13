@@ -26,6 +26,21 @@ of the registry.
 import { ViewerComponentRegistry, ViewerHostComponent } from '@coolms/document-viewer-angular';
 ```
 
+## The media player
+
+A video or an audio file plays from a URL the server signs for one person and one file, which stops working after
+fifteen minutes. The player asks for it, and again before it expires:
+
+```html
+<cms-media-player [ask]="ask" [name]="fileName" [inline]="true" (download)="download()" />
+```
+
+`ask` is a function answering the server's `{ shownAs, mimeType, playUrl, playUrlExpiresAt }`; the Video.js player of
+that kind is loaded on first use. A file the server says is a file, one the browser cannot play, or one whose URL keeps
+failing is shown by its name with a Download the host performs (`(download)`). The viewer host mounts
+`<cms-media-viewer>` for the types the Player module's viewer definition lists; it asks
+`GET /vfs/files/play?path=` for the file at its URL's path.
+
 ## Building it
 
 Peers are consumed as BUILT output, never as sources: compiling a peer's
@@ -39,7 +54,7 @@ order:
 
 ## Tests
 
-This package has no test runner of its own, so CI finds no tests in it: only typecheck, lint and build guard it here, and a check of "the same number of tests before and after" proves nothing for it. It has no spec files of its own either.
+This package has no test runner of its own, so CI finds no tests in it: only typecheck, lint and build guard it here, and a check of "the same number of tests before and after" proves nothing for it. Its spec files run in the admin's Vitest suite.
 
 ## Status
 
