@@ -11,6 +11,12 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **Pinch, pan and double tap on the content only** (`cmsZoomPan`, on the Word viewer's pages): the zoom is
+  @coolms/ui-client's (0.1.0-alpha.21, now the peer); a touch pinch scales about the fingers, a double tap toggles
+  fit-to-width and a zoom at the tap, Ctrl with the wheel (a trackpad pinch) zooms on a desktop. The header and bars
+  never move and the page's own zoom is left alone; the box keeps its own scroll for a finger, the wheel, the
+  scrollbars and the keys. A mouse's double click stays the dialog's (full screen). The pages open at fit-to-width.
+
 ### Added
 
 - **The media player.** `<cms-media-player>` plays a video or an audio file from a URL the server signs for it: it

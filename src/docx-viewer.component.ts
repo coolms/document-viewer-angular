@@ -15,6 +15,7 @@ import {
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 
 import { ViewerLoaderService } from './viewer-loader.service';
+import { ZoomPanDirective } from './zoom-pan.directive';
 import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
 
 /**
@@ -36,10 +37,13 @@ export interface DocxProfileConfig {
     };
 }
 
+/** The margin kept each side of the widest page at fit-to-width, in CSS pixels at scale 1. */
+const PAGE_MARGIN = 16;
+
 @Component({
     selector: 'cms-docx-viewer',
     standalone: true,
-    imports: [CmsLoaderComponent],
+    imports: [CmsLoaderComponent, ZoomPanDirective],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (showToolbar() && hasButton('print')) {
@@ -49,7 +53,8 @@ export interface DocxProfileConfig {
                 </button>
             </div>
         }
-        <div class="cms-docx-viewer" [class.cms-docx-viewer--loading]="loading()">
+        <div class="cms-docx-viewer" [class.cms-docx-viewer--loading]="loading()"
+             cmsZoomPan [cmsZoomPanContent]="container" [cmsZoomPanMeasure]="pageColumn">
             @if (loading()) {
                 <div class="cms-docx-viewer__loader">
                     <cms-loader [inline]="true" />
@@ -150,6 +155,15 @@ export class DocxViewerComponent {
     protected readonly loading = signal(true);
     protected readonly error = signal<string | null>(null);
     protected readonly container = viewChild<ElementRef<HTMLDivElement>>('container');
+    /** Pinch, pan and double tap on the pages only; opened at fit-to-width once a document is drawn. */
+    private readonly zoom = viewChild(ZoomPanDirective);
+
+    /** The pages' own size at scale 1: the widest page and a margin each side, not the box they are centred in. */
+    protected readonly pageColumn = (content: HTMLElement): { width: number; height: number } => {
+        const pages = Array.from(content.querySelectorAll<HTMLElement>('section'));
+        const widest = pages.reduce((w, page) => Math.max(w, page.offsetWidth), 0);
+        return { width: widest > 0 ? widest + 2 * PAGE_MARGIN : content.scrollWidth, height: content.scrollHeight };
+    };
 
     protected readonly showToolbar = computed<boolean>(() => this.profile().toolbar?.show ?? false);
 
@@ -220,6 +234,8 @@ export class DocxViewerComponent {
                 ignoreHeight: false,
             });
             this.loading.set(false);
+            // Drawn: measured and opened at fit-to-width, after the page is shown and laid out.
+            requestAnimationFrame(() => this.zoom()?.refresh());
             this.loaded.emit();
         } catch (err) {
             // takeUntil(cancel$) completes the Observable without a
