@@ -151,6 +151,7 @@ export interface ViewerModalData {
         }
         .cms-viewer-modal__body > cms-document-viewer {
             flex: 1;
+            min-width: 0;
             min-height: 0;
             display: flex;
         }
