@@ -4,6 +4,10 @@ import { doubleTap, isZoomed, openZoom, pinch, resize, type Point, type Size, ty
 /** Two taps within this many milliseconds and pixels are a double tap. */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 30;
+/** A box whose width changed by less than this, in pixels, is not a new size: the fit stays as it was. */
+const RESIZE_PX = 4;
+/** Fit-to-width never draws the content larger than this many times its own size, however wide the box is. */
+const MAX_FIT = 5;
 
 /**
  * Pinch, pan and double tap on a viewer's content only: the element this sits on is the content's scroll box, and
@@ -15,12 +19,16 @@ const DOUBLE_TAP_PX = 30;
  * zoom state; this only measures, feeds it the
  * gestures and draws it. The content is drawn with CSS `zoom`, which changes its layout size, so the box's own scroll
  * still pans it with a finger, the wheel, the scrollbars and the keys; the state's offsets are the box's scroll.
+ *
+ * The box's width never follows its content: its intrinsic width is contained (else a host that grows with what it
+ * holds would widen the box as the content is scaled, the fit would grow with the box, and so on without end), and the
+ * scrollbar's place is kept whether one is drawn or not.
  */
 @Directive({
     selector: '[cmsZoomPan]',
     standalone: true,
     exportAs: 'cmsZoomPan',
-    host: { style: 'touch-action: pan-x pan-y; overflow: auto;' },
+    host: { style: 'touch-action: pan-x pan-y; overflow: auto; contain: inline-size; scrollbar-gutter: stable;' },
 })
 export class ZoomPanDirective {
     /** The content the box scrolls; drawn at the state's scale. */
@@ -59,7 +67,8 @@ export class ZoomPanDirective {
     refresh(): void {
         const content = this.cmsZoomPanContent();
         content.style.setProperty('zoom', '1');
-        this.state = openZoom(this.boxSize(), this.measure(content));
+        const size = this.measure(content);
+        this.state = openZoom(this.boxSize(size), size);
         this.draw();
     }
 
@@ -73,8 +82,10 @@ export class ZoomPanDirective {
         return own !== null ? own(content) : { width: content.scrollWidth, height: content.scrollHeight };
     }
 
-    private boxSize(): Size {
-        return { width: this.box.clientWidth, height: this.box.clientHeight };
+    /** The box's inner size, its width no more than the content's largest fit. */
+    private boxSize(content: Size): Size {
+        const widest = content.width > 0 ? content.width * MAX_FIT : Infinity;
+        return { width: Math.min(this.box.clientWidth, widest), height: this.box.clientHeight };
     }
 
     private at(e: { clientX: number; clientY: number }): Point {
@@ -155,7 +166,10 @@ export class ZoomPanDirective {
     private resized(): void {
         const s = this.synced();
         if (s === null) return;
-        this.apply(resize(s, this.boxSize()));
+        const now = this.boxSize(s.content);
+        const width = s.box.width > 0 && Math.abs(now.width - s.box.width) < RESIZE_PX ? s.box.width : now.width;
+        if (width === s.box.width && now.height === s.box.height) return;
+        this.apply(resize(s, { width, height: now.height }));
     }
 
     private spread(): number {

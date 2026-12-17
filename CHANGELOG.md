@@ -11,6 +11,10 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **A Word document opened to view keeps its zoom**: in a dialog, whose boxes grow with what they hold, each fit widened
+  the box and the wider box made the next fit larger, without end. The box's width no longer follows its content, a
+  change of a few pixels is not a resize, and fit-to-width stops at five times the page's own size.
+
 - **Pinch, pan and double tap on the content only** (`cmsZoomPan`, on the Word viewer's pages): the zoom is
   @coolms/ui-client's (0.1.0-alpha.21, now the peer); a touch pinch scales about the fingers, a double tap toggles
   fit-to-width and a zoom at the tap, Ctrl with the wheel (a trackpad pinch) zooms on a desktop. The header and bars
