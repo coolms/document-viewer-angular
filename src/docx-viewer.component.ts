@@ -133,17 +133,22 @@ const PAGE_MARGIN = 16;
         .cms-docx-viewer__error {
             color: var(--cms-danger-text);
         }
-        .cms-docx-viewer__container {
-            /*
-             * Viewer polish: docx-preview renders its own page wrapper
-             * with a built-in margin around the page card. The
-             * container needs only a small breathing pad — using the
-             * full --cms-content-padding compounded the package's
-             * margin and pushed the page far below the toolbar.
-             */
-            padding: 8px var(--cms-content-padding);
-            background: var(--cms-border-light, #f0f2f5);
+        /*
+         * One even ground behind every page, the same margin on all four sides. The library draws a frame of its own
+         * around the pages (gray, 30px, as wide as the box): a page wider than the box stood out of it, and the rest
+         * of it showed as a band above the first page. The frame is as wide as the pages here, and has no colour.
+         */
+        .cms-docx-viewer, .cms-docx-viewer__container { background: var(--cms-desk, #e4e6ea); }
+        .cms-docx-viewer__container { width: max-content; min-width: 100%; box-sizing: border-box; }
+        :host ::ng-deep .cms-docx-viewer__container > .cms-docx-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: none;
         }
+        :host ::ng-deep .cms-docx-viewer__container > .cms-docx-content-wrapper > section.cms-docx-content { margin: 0; }
     `],
 })
 export class DocxViewerComponent {
