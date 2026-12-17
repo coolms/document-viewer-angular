@@ -11,6 +11,10 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- `vfsPathOfUrl` and `DocxProfileConfig` are exported, for a host that decides itself how a Word file is shown.
+- **One even ground behind a Word file's pages**, with the same margin around each: the drawing library's own gray frame,
+  as wide as the box, showed as a band above a page wider than it.
+
 - **A Word document opened to view keeps its zoom**: in a dialog, whose boxes grow with what they hold, each fit widened
   the box and the wider box made the next fit larger, without end. The box's width no longer follows its content, a
   change of a few pixels is not a resize, and fit-to-width stops at five times the page's own size.
