@@ -97,7 +97,7 @@ describe('A Word file drawn for viewing', () => {
 
     it('leads only to a page, a mail address or a telephone number', async () => {
         const allowed = ['https://example.test/a?b=c', 'http://example.test/', 'mailto:name@example.test', 'tel:+15550100'];
-        const refused = ['javascript:void(0)', ' JavaScript:void(0)', 'java\tscript:void(0)', 'javascript:///%0avoid(0)', 'data:text/html,x', 'file:///a', 'ftp://example.test/', 'page.html'];
+        const refused = ['javascript:void(0)', ' JavaScript:void(0)', 'java\tscript:void(0)', 'javascript:///%0avoid(0)', 'javascript://a:99999/%0avoid(0)', 'vbscript:x', 'data:text/html,x', 'file:///a', 'ms-word:ofe|u|https://example.test/a.docx', 'ftp://example.test/', 'page.html'];
         const links = [...allowed, ...refused];
         const into = await drawn(await wordFile(links.map((_, i) => `<w:p><w:hyperlink r:id="l${i}"><w:r><w:t>link ${i}</w:t></w:r></w:hyperlink></w:p>`).join(''), links));
 

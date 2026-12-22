@@ -13,7 +13,8 @@ predate this file would be a worse record than not having them.
 
 - **A Word file opened to view brings only its text, look and pictures into the page.** A symbol is shown by its
   character number alone, a link leads only to an `http`, `https`, `mailto` or `tel` address (any other stays as text),
-  and an HTML page inside the file is not drawn.
+  by the rule every client shares (`wholeLink`, @coolms/ui-client 0.1.0-alpha.32, now the peer), and an HTML page
+  inside the file is not drawn.
 - `vfsPathOfUrl` and `DocxProfileConfig` are exported, for a host that decides itself how a Word file is shown.
 - **One even ground behind a Word file's pages**, with the same margin around each: the drawing library's own gray frame,
   as wide as the box, showed as a band above a page wider than it.
