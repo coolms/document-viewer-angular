@@ -17,6 +17,7 @@ import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { ViewerLoaderService } from './viewer-loader.service';
 import { ZoomPanDirective } from './zoom-pan.directive';
 import { FileDownloadService, vfsPathOfUrl } from './file-download.service';
+import { drawWordFile } from './word-file';
 
 /**
  * In-browser DOCX preview. Fetches the file as a Blob via HttpClient
@@ -233,12 +234,7 @@ export class DocxViewerComponent {
                     .get(url, { responseType: 'blob' })
                     .pipe(takeUntil(this.cancel$)),
             );
-            await docxPreview.renderAsync(blob, container, undefined, {
-                className: 'cms-docx-content',
-                inWrapper: true,
-                ignoreWidth: false,
-                ignoreHeight: false,
-            });
+            await drawWordFile(docxPreview, blob, container);
             this.loading.set(false);
             // Drawn: measured and opened at fit-to-width, after the page is shown and laid out.
             requestAnimationFrame(() => this.zoom()?.refresh());
