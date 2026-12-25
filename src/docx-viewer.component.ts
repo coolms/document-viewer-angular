@@ -54,6 +54,9 @@ const PAGE_MARGIN = 16;
                 </button>
             </div>
         }
+        @if (partly()) {
+            <div class="cms-docx-viewer__partly" role="status">A part of this file is not shown.</div>
+        }
         <div class="cms-docx-viewer" [class.cms-docx-viewer--loading]="loading()"
              cmsZoomPan [cmsZoomPanContent]="container" [cmsZoomPanMeasure]="pageColumn">
             @if (loading()) {
@@ -93,6 +96,11 @@ const PAGE_MARGIN = 16;
             gap: 8px;
             padding: 6px var(--cms-content-padding);
             border-bottom: 1px solid var(--cms-border);
+        }
+        .cms-docx-viewer__partly {
+            padding: 6px var(--cms-content-padding);
+            border-bottom: 1px solid var(--cms-border);
+            color: var(--cms-text-muted);
         }
         .cms-docx-viewer {
             width: 100%;
@@ -140,7 +148,8 @@ const PAGE_MARGIN = 16;
          * of it showed as a band above the first page. The frame is as wide as the pages here, and has no colour.
          */
         .cms-docx-viewer, .cms-docx-viewer__container { background: var(--cms-desk, #e4e6ea); }
-        .cms-docx-viewer__container { width: max-content; min-width: 100%; box-sizing: border-box; }
+        /* What a file places at a fixed or absolute position stands in this box, and is cut at its edge. */
+        .cms-docx-viewer__container { width: max-content; min-width: 100%; box-sizing: border-box; contain: paint; }
         :host ::ng-deep .cms-docx-viewer__container > .cms-docx-content-wrapper {
             display: flex;
             flex-direction: column;
@@ -161,6 +170,8 @@ export class DocxViewerComponent {
 
     protected readonly loading = signal(true);
     protected readonly error = signal<string | null>(null);
+    /** Something that stands inside the file is not drawn. */
+    protected readonly partly = signal(false);
     protected readonly container = viewChild<ElementRef<HTMLDivElement>>('container');
     /** Pinch, pan and double tap on the pages only; opened at fit-to-width once a document is drawn. */
     private readonly zoom = viewChild(ZoomPanDirective);
@@ -223,6 +234,7 @@ export class DocxViewerComponent {
     private async render(url: string, container: HTMLDivElement): Promise<void> {
         this.loading.set(true);
         this.error.set(null);
+        this.partly.set(false);
         container.innerHTML = '';
 
         try {
@@ -234,7 +246,7 @@ export class DocxViewerComponent {
                     .get(url, { responseType: 'blob' })
                     .pipe(takeUntil(this.cancel$)),
             );
-            await drawWordFile(docxPreview, blob, container);
+            this.partly.set(!await drawWordFile(docxPreview, blob, container));
             this.loading.set(false);
             // Drawn: measured and opened at fit-to-width, after the page is shown and laid out.
             requestAnimationFrame(() => this.zoom()?.refresh());

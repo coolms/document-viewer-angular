@@ -15,6 +15,11 @@ predate this file would be a worse record than not having them.
   character number alone, a link leads only to an `http`, `https`, `mailto` or `tel` address (any other stays as text),
   by the rule every client shares (`wholeLink`, @coolms/ui-client 0.1.0-alpha.32, now the peer), and an HTML page
   inside the file is not drawn.
+- **A Word file's look stays on its own pages.** Of the styles the drawing library makes from the file, only the rules
+  about its pages are kept, a value that names an address outside the file is left out, and what the file places at a
+  fixed position stands inside the preview.
+- **The Word preview says when it leaves something out**: a page or another document that stands inside the file is not
+  drawn, and one line above the pages says that a part is not shown.
 - `vfsPathOfUrl` and `DocxProfileConfig` are exported, for a host that decides itself how a Word file is shown.
 - **One even ground behind a Word file's pages**, with the same margin around each: the drawing library's own gray frame,
   as wide as the box, showed as a band above a page wider than it.

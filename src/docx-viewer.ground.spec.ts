@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 import { DocxViewerComponent } from './docx-viewer.component';
 import { FileDownloadService } from './file-download.service';
 import { ViewerLoaderService } from './viewer-loader.service';
-import { drawWordFile } from './word-file';
+import { drawWordFile, ownRules } from './word-file';
 
 /** What the library draws: its own frame, gray and 30px wide, and the pages in it, with its own styles. */
 const DRAWN = `
@@ -52,6 +52,16 @@ describe('DocxViewerComponent: the ground behind the pages', () => {
             expect(Math.abs(pages[1].top - pages[0].bottom - above), 'between the pages as above the first').toBeLessThan(1.5);
             expect(Math.abs(all.bottom - pages[1].bottom - above), 'and below the last').toBeLessThan(1.5);
             expect(Math.abs((pages[0].left - all.left) - (all.right - pages[0].right)), 'as much on either side').toBeLessThan(1.5);
+
+            const placed = document.createElement('div');
+            placed.style.cssText = 'position: fixed; inset: -50px; background: red';
+            frame.appendChild(placed);
+            root.style.marginTop = '80px';
+            const edge = ground.getBoundingClientRect();
+            expect(edge.top, 'the box stands away from the window\'s edge').toBeGreaterThan(20);
+            const above5 = document.elementFromPoint(edge.left + 5, edge.top - 5);
+            expect(above5, 'what a file places at a fixed position is cut at the edge of its box').not.toBe(placed);
+            expect(placed.getBoundingClientRect().height, 'and measured by that box').toBeCloseTo(edge.height + 100, 0);
             root.remove();
         });
     }
@@ -61,14 +71,17 @@ const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACKAGE = 'http://schemas.openxmlformats.org/package/2006/';
 
-/** A Word file with this body and header, whose links are these addresses, by l0, l1 and on. */
-async function wordFile(body: string, links: readonly string[] = [], header = ''): Promise<Blob> {
+/** A Word file with this body and header, whose links are these addresses, by l0, l1 and on, and with these styles. */
+async function wordFile(body: string, links: readonly string[] = [], header = '', styles = ''): Promise<Blob> {
     const text = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const type = (part: string, name: string): string => `<Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${name}+xml"/>`;
     const zip = new JSZip();
-    zip.file('[Content_Types].xml', `<Types xmlns="${PACKAGE}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${type('document', 'document.main')}${type('header1', 'header')}</Types>`);
+    const page = body.includes('"page"') ? `<Relationship Id="page" Type="${R}/aFChunk" Target="page.html"/>` : '';
+    const styled = styles === '' ? '' : `<Relationship Id="styles" Type="${R}/styles" Target="styles.xml"/>`;
+    zip.file('[Content_Types].xml', `<Types xmlns="${PACKAGE}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${type('document', 'document.main')}${type('header1', 'header')}${styled && type('styles', 'styles')}</Types>`);
     zip.file('_rels/.rels', `<Relationships xmlns="${PACKAGE}relationships"><Relationship Id="r" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`);
-    zip.file('word/_rels/document.xml.rels', `<Relationships xmlns="${PACKAGE}relationships">${links.map((address, i) => `<Relationship Id="l${i}" Type="${R}/hyperlink" Target="${text(address)}" TargetMode="External"/>`).join('')}<Relationship Id="h" Type="${R}/header" Target="header1.xml"/><Relationship Id="page" Type="${R}/aFChunk" Target="page.html"/></Relationships>`);
+    zip.file('word/_rels/document.xml.rels', `<Relationships xmlns="${PACKAGE}relationships">${links.map((address, i) => `<Relationship Id="l${i}" Type="${R}/hyperlink" Target="${text(address)}" TargetMode="External"/>`).join('')}<Relationship Id="h" Type="${R}/header" Target="header1.xml"/>${page}${styled}</Relationships>`);
+    if (styles !== '') zip.file('word/styles.xml', `<w:styles xmlns:w="${W}">${styles}</w:styles>`);
     zip.file('word/page.html', '<p>A page inside the file</p>');
     zip.file('word/header1.xml', `<w:hdr xmlns:w="${W}"><w:p><w:r>${header}</w:r></w:p></w:hdr>`);
     zip.file('word/document.xml', `<w:document xmlns:w="${W}" xmlns:r="${R}"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="h"/></w:sectPr></w:body></w:document>`);
@@ -112,4 +125,146 @@ describe('A Word file drawn for viewing', () => {
         expect(into.textContent).toContain('Text');
         expect(into.querySelector('iframe')).toBeNull();
     });
+
+    it('says when a part of the file is not shown, and nothing when all of it is', async () => {
+        const parts = [
+            await wordFile('<w:p><w:r><w:t>Text</w:t></w:r></w:p>'),
+            await wordFile('<w:tbl><w:tr><w:tc><w:altChunk r:id="page"/><w:p/></w:tc></w:tr></w:tbl>'),
+            await wordFile('<w:p><w:r><w:t>Text again</w:t></w:r></w:p>'),
+        ];
+        TestBed.configureTestingModule({
+            imports: [HttpClientTestingModule, DocxViewerComponent],
+            providers: [{ provide: FileDownloadService, useValue: {} }, { provide: ViewerLoaderService, useValue: { loadDocxPreview: () => Promise.resolve(library) } }],
+        });
+        const fixture = TestBed.createComponent(DocxViewerComponent);
+        const said: (string | undefined)[] = [];
+        for (const [i, file] of parts.entries()) {
+            let isDrawn = false;
+            const drawn = fixture.componentInstance.loaded.subscribe(() => { isDrawn = true; });
+            fixture.componentRef.setInput('url', `/${i}.docx`);
+            fixture.detectChanges();
+            await new Promise(r => setTimeout(r, 5));
+            TestBed.inject(HttpTestingController).expectOne(`/${i}.docx`).flush(file);
+            for (let turn = 0; turn < 200 && !isDrawn; turn++) await new Promise(r => setTimeout(r, 5));
+            fixture.detectChanges();
+            expect(isDrawn, `file ${i} is drawn`).toBe(true);
+            said.push((fixture.nativeElement as HTMLElement).querySelector('[role=status]')?.textContent ?? undefined);
+            drawn.unsubscribe();
+        }
+
+        expect(said).toEqual([undefined, 'A part of this file is not shown.', undefined]);
+    });
+
+    /** A paragraph in the file's style `Look`: a run of it in this font and in red. */
+    const look = (font: string): Promise<Blob> => wordFile(
+        '<w:p><w:pPr><w:pStyle w:val="Look"/></w:pPr><w:r><w:t>Text</w:t></w:r></w:p>', [], '',
+        `<w:style w:type="paragraph" w:styleId="Look"><w:name w:val="Look"/><w:rPr><w:rFonts w:ascii="${font}"/><w:color w:val="FF0000"/></w:rPr></w:style>`,
+    );
+
+    for (const [font, how] of [
+        ['Page Serif', 'an ordinary name'],
+        ["x'; } .beside { color: rgb(1, 2, 3) } p { font-family: 'y", 'a name that ends its rule and begins another'],
+    ]) {
+        it(`keeps its look to its own pages: ${how}`, async () => {
+            const beside = document.body.appendChild(document.createElement('p'));
+            beside.className = 'beside';
+            const before = getComputedStyle(beside).color;
+            const into = await drawn(await look(font));
+            document.body.appendChild(into);
+
+            expect(getComputedStyle(beside).color).toBe(before);
+            expect(into.querySelector('style')!.textContent).not.toContain('.beside');
+            const run = [...into.querySelectorAll('span')].find(span => span.textContent === 'Text')!;
+            if (font === 'Page Serif') {
+                expect(getComputedStyle(run).color, 'the style of the file').toBe('rgb(255, 0, 0)');
+                expect(getComputedStyle(run).fontFamily).toContain('Page Serif');
+            }
+            into.remove();
+            beside.remove();
+        });
+    }
+
+    it('asks for nothing outside the file in the style of a drawing', async () => {
+        const into = await drawn(await wordFile('<w:p><w:r><w:pict><v:rect xmlns:v="urn:schemas-microsoft-com:vml" style="width:20px;height:10px;background-image:url(https://example.test/a)"/></w:pict></w:r></w:p>'));
+        const drawing = into.querySelector('svg')!;
+
+        expect(drawing.style.width, 'its size stays').toBe('20px');
+        expect(drawing.getAttribute('style')).not.toContain('example.test');
+    });
+
+    it('keeps every rule the library makes for an ordinary file', async () => {
+        const styles = document.createElement('div');
+        await library.renderDocument(await library.parseAsync(await look('Page Serif')), document.createElement('div'), styles, { className: 'cms-docx-content', inWrapper: true });
+        const made = [...styles.querySelectorAll('style')].map(sheet => sheet.textContent ?? '').join('\n');
+        const count = (text: string): number => { const sheet = new CSSStyleSheet(); sheet.replaceSync(text); return sheet.cssRules.length; };
+
+        expect(count(made)).toBeGreaterThan(10);
+        expect(count(ownRules(made))).toBe(count(made));
+    });
 });
+
+describe('The rules kept of a Word file', () => {
+    const OWN = '.cms-docx-content';
+
+    for (const rule of [
+        `${OWN} { color: red; }`,
+        `${OWN}-wrapper > section${OWN} { color: red; }`,
+        `${OWN} p, p${OWN}_look span { color: red; }`,
+        `p${OWN}-num-1-0::before { content: "\\9 " counter(a); counter-increment: a 1; }`,
+        `${OWN} { background-image: url("data:image/png;base64,AAAA"); }`,
+        `${OWN}-wrapper { --picture: url(blob:http://localhost/1); }`,
+    ]) {
+        it(`are those about its pages: ${rule}`, () => expect(ownRules(rule)).toBe(asWritten(rule)));
+    }
+
+    for (const rule of [
+        'body { color: red }',
+        `${OWN}, body { color: red }`,
+        `${OWN}s { color: red }`,
+        `body ${OWN} { color: red }`,
+        `:root:has(${OWN}) { color: red }`,
+        '@media all { body { color: red } }',
+        '@import url(https://example.test/a.css);',
+        '@keyframes a { from { color: red } }',
+    ]) {
+        it(`are none of the rest: ${rule}`, () => expect(ownRules(rule)).toBe(''));
+    }
+
+    it('are without what is nested in them', () => {
+        const kept = ownRules(`${OWN} { color: red; body:has(&) { color: blue } }`);
+        expect(kept).toContain('color: red');
+        expect(kept).not.toContain('blue');
+    });
+
+    for (const value of [
+        'background: url(https://example.test/a)',
+        'background: url("/a") var(--b)',
+        'background-image: image-set("https://example.test/a" 1x)',
+        '--a: url(https://example.test/a)',
+        '--a: u\\72l("https://example.test/a")',
+    ]) {
+        it(`name no address outside the file: ${value}`, () => {
+            const kept = ownRules(`${OWN} { ${value} }\n${OWN} p { color: red }`);
+            expect(kept).not.toMatch(/example|\/a/);
+            expect(kept).toContain('color: red');
+        });
+    }
+
+    it('bring no font under the name of one the page is written in', () => {
+        const before = document.body.style.fontFamily;
+        document.body.style.fontFamily = '"Page Sans", sans-serif';
+        const face = (name: string): string => `@font-face { font-family: ${name}; src: url(data:font/woff2;base64,AAAA); }`;
+        const kept = ownRules(`${face("'page sans'")} ${face("'File Sans'")}`);
+        document.body.style.fontFamily = before;
+
+        expect(kept).toContain('File Sans');
+        expect(kept).not.toMatch(/page sans/i);
+    });
+});
+
+/** The rule as the browser writes it. */
+function asWritten(rule: string): string {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(rule);
+    return sheet.cssRules[0].cssText;
+}
