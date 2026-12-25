@@ -18,6 +18,16 @@ const OPTIONS = {
     renderAltChunks: false,
 };
 
+/** What a section of the file says about its page, as the library reads it: lengths with their unit. */
+interface PageOfASection {
+    pageSize?: Record<string, string | null | undefined>;
+    pageMargins?: Record<string, string | null | undefined>;
+}
+
+/** The page of a file that names none: A4 with an inch on each side, the page the Word editor opens it with. */
+const PAPER = { width: '595.30pt', height: '841.90pt' };
+const MARGINS = { left: '72.00pt', right: '72.00pt', top: '72.00pt', bottom: '72.00pt', header: '36.00pt', footer: '36.00pt' };
+
 /**
  * Draws a Word file: its text, its look, its pictures, and links that lead to a page, a mail address or a number.
  * Answers whether all of it is drawn: a page or another document that stands inside the file is not.
@@ -25,6 +35,7 @@ const OPTIONS = {
 export async function drawWordFile(library: WordFileLibrary, file: Blob, into: HTMLElement): Promise<boolean> {
     const model = await library.parseAsync(file, OPTIONS);
     const isWhole = plain(model);
+    withPages(model);
     // The styles are drawn apart, where nothing of them applies, and only what is about the file's pages comes back.
     const styles = document.createElement('div');
     await library.renderDocument(model, into, styles, OPTIONS);
@@ -78,6 +89,30 @@ function withoutAddresses(style: CSSStyleDeclaration): void {
     }
     // A shorthand that holds a variable gives no value of its parts: then the whole of it goes.
     if (namesAddress(style.cssText)) style.cssText = '';
+}
+
+/**
+ * Gives every section the size and the margins its page does not name. The library has none of its own: it draws such
+ * a page as wide as its longest paragraph, with the text at the edge.
+ */
+function withPages(model: unknown): void {
+    const body = (model as { documentPart?: { body?: { props?: PageOfASection; children?: { sectionProps?: PageOfASection }[] } } })
+        .documentPart?.body;
+    for (const section of [body?.props, ...(body?.children ?? []).map(block => block.sectionProps)]) {
+        if (!section) continue;
+        section.pageSize = { ...PAPER, ...named(section.pageSize, size => size > 0) };
+        section.pageMargins = { ...MARGINS, ...named(section.pageMargins, () => true) };
+    }
+}
+
+/** Those of a page's values that the file names and that can be meant; its orientation is a word and stays. */
+function named(values: PageOfASection['pageSize'], holds: (length: number) => boolean): Record<string, string> {
+    const kept: Record<string, string> = {};
+    for (const [name, value] of Object.entries(values ?? {})) {
+        if (value === null || value === undefined || value === 'NaNpt') continue;
+        if (name === 'orientation' || holds(parseFloat(value))) kept[name] = value;
+    }
+    return kept;
 }
 
 function namesAddress(value: string): boolean {

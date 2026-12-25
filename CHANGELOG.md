@@ -20,6 +20,8 @@ predate this file would be a worse record than not having them.
   fixed position stands inside the preview.
 - **The Word preview says when it leaves something out**: a page or another document that stands inside the file is not
   drawn, and one line above the pages says that a part is not shown.
+- **A Word file that names no page size is shown on a page**: A4 with an inch on each side, as the Word editor opens it. It
+  was as wide as its longest paragraph: a strip for a short text, a band for a long one.
 - `vfsPathOfUrl` and `DocxProfileConfig` are exported, for a host that decides itself how a Word file is shown.
 - **One even ground behind a Word file's pages**, with the same margin around each: the drawing library's own gray frame,
   as wide as the box, showed as a band above a page wider than it.

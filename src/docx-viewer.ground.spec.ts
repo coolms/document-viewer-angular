@@ -72,19 +72,19 @@ const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACKAGE = 'http://schemas.openxmlformats.org/package/2006/';
 
 /** A Word file with this body and header, whose links are these addresses, by l0, l1 and on, and with these styles. */
-async function wordFile(body: string, links: readonly string[] = [], header = '', styles = ''): Promise<Blob> {
+async function wordFile(body: string, links: readonly string[] = [], header = '', styles = '', page = ''): Promise<Blob> {
     const text = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const type = (part: string, name: string): string => `<Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${name}+xml"/>`;
     const zip = new JSZip();
-    const page = body.includes('"page"') ? `<Relationship Id="page" Type="${R}/aFChunk" Target="page.html"/>` : '';
+    const inside = body.includes('"page"') ? `<Relationship Id="page" Type="${R}/aFChunk" Target="page.html"/>` : '';
     const styled = styles === '' ? '' : `<Relationship Id="styles" Type="${R}/styles" Target="styles.xml"/>`;
     zip.file('[Content_Types].xml', `<Types xmlns="${PACKAGE}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${type('document', 'document.main')}${type('header1', 'header')}${styled && type('styles', 'styles')}</Types>`);
     zip.file('_rels/.rels', `<Relationships xmlns="${PACKAGE}relationships"><Relationship Id="r" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`);
-    zip.file('word/_rels/document.xml.rels', `<Relationships xmlns="${PACKAGE}relationships">${links.map((address, i) => `<Relationship Id="l${i}" Type="${R}/hyperlink" Target="${text(address)}" TargetMode="External"/>`).join('')}<Relationship Id="h" Type="${R}/header" Target="header1.xml"/>${page}${styled}</Relationships>`);
+    zip.file('word/_rels/document.xml.rels', `<Relationships xmlns="${PACKAGE}relationships">${links.map((address, i) => `<Relationship Id="l${i}" Type="${R}/hyperlink" Target="${text(address)}" TargetMode="External"/>`).join('')}<Relationship Id="h" Type="${R}/header" Target="header1.xml"/>${inside}${styled}</Relationships>`);
     if (styles !== '') zip.file('word/styles.xml', `<w:styles xmlns:w="${W}">${styles}</w:styles>`);
     zip.file('word/page.html', '<p>A page inside the file</p>');
     zip.file('word/header1.xml', `<w:hdr xmlns:w="${W}"><w:p><w:r>${header}</w:r></w:p></w:hdr>`);
-    zip.file('word/document.xml', `<w:document xmlns:w="${W}" xmlns:r="${R}"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="h"/></w:sectPr></w:body></w:document>`);
+    zip.file('word/document.xml', `<w:document xmlns:w="${W}" xmlns:r="${R}"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="h"/>${page}</w:sectPr></w:body></w:document>`);
     return new Blob([await zip.generateAsync({ type: 'arraybuffer' })]);
 }
 
@@ -200,6 +200,36 @@ describe('A Word file drawn for viewing', () => {
 
         expect(count(made)).toBeGreaterThan(10);
         expect(count(ownRules(made))).toBe(count(made));
+    });
+});
+
+/** The page of each section as it is drawn: its width, its least height, and its margins from the top round to the left. */
+async function pagesOf(body: string, page: string): Promise<string[]> {
+    const into = await drawn(await wordFile(body, [], '<w:t>Head</w:t>', '', page));
+    return [...into.querySelectorAll('section')].map(({ style: s }) =>
+        [s.width, s.minHeight, s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(length => parseFloat(length)).join(' '));
+}
+
+describe('The page of a Word file', () => {
+    const TEXT = '<w:p><w:r><w:t>Text</w:t></w:r></w:p>';
+    const A4 = '595.3 841.9 72 72 72 72';
+    const PAGES: readonly [string, string, string][] = [
+        ['none named', '', A4],
+        ['a size alone', '<w:pgSz w:w="12240" w:h="15840"/>', '612 792 72 72 72 72'],
+        ['a width alone', '<w:pgSz w:w="12240"/>', '612 841.9 72 72 72 72'],
+        ['a size of nothing', '<w:pgSz w:w="0" w:h="none"/>', A4],
+        ['margins alone, one of them nothing and one no length', '<w:pgMar w:top="720" w:left="0" w:right="none"/>', '595.3 841.9 36 72 72 0'],
+        ['all of it named', '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="200" w:right="400" w:bottom="600" w:left="800"/>', '841.9 595.3 10 20 30 40'],
+    ];
+    for (const [how, page, seen] of PAGES) {
+        it(`is as the file says, and A4 with an inch around where it says nothing: ${how}`, async () => {
+            expect(await pagesOf(TEXT, page)).toEqual([seen]);
+        });
+    }
+
+    it('is given to a section in the middle of the file too', async () => {
+        const first = '<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>One</w:t></w:r></w:p>';
+        expect(await pagesOf(first + TEXT, '<w:pgSz w:w="12240" w:h="15840"/>')).toEqual([A4, '612 792 72 72 72 72']);
     });
 });
 
